@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bio Final Drill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Figtree:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#eef3ec,#0e1510);--sheet:light-dark(#fff,#16201a);--sunk:light-dark(#e3ebe0,#1e2a22);--line:light-dark(#cfdacb,#2c3a30);
+ --ink:light-dark(#14201a,#e4ede6);--muted:light-dark(#56665b,#93a598);--band:light-dark(#1f5a32,#163f24);--band-ink:#f2f8f3;
+ --accent:light-dark(#1f6b3a,#7fd39a);--good:light-dark(#1d7a47,#6fd197);--good-soft:light-dark(#dcf1e4,#173525);
+ --bad:light-dark(#b3372b,#ff8b7e);--bad-soft:light-dark(#f8e0dc,#3a1d1a);--warn:light-dark(#8a5a00,#f2c46b);--warn-soft:light-dark(#fbeed2,#3a2e12)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Figtree,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:22px}
+.wrap{max-width:780px;margin:0 auto;padding:0 16px}
+.btn{font:inherit;font-weight:700;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#0e1510)}
+.btn.small{min-height:36px;padding:6px 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,summary:focus-visible,textarea:focus-visible,input:focus-visible,.choice:focus-visible,.wk:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.between{justify-content:space-between}
+.muted{color:var(--muted)}.small{font-size:14px}
+.up{color:var(--good)}.down{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* header */
+header{background:var(--band);color:var(--band-ink);padding:22px 0 24px}
+header h1{font-size:clamp(30px,6vw,44px);font-weight:800}
+header p{margin:6px 0 0;opacity:.85}
+.tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.18);border-radius:12px;overflow:hidden;margin-top:18px}
+.tally div{background:var(--band);padding:10px 8px;text-align:center}
+.tally b{display:block;font:800 clamp(22px,5vw,30px)/1.1 Figtree,sans-serif;font-variant-numeric:tabular-nums}
+.tally span{font-size:13px;opacity:.85}
+.tally .up{color:#b5f2c8}.tally .down{color:#ffc2b8}
+.tally em{font-style:normal;font-size:13px;font-weight:700;display:block;min-height:1.2em}
+@media(max-width:480px){.tally{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* memory file status */
+.status{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:14px 0 0;font-size:14px}
+.status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--muted);margin-right:6px;vertical-align:1px}
+.status.ok .dot{background:var(--good)}.status.warn .dot{background:var(--warn)}.status.err .dot{background:var(--bad)}
+
+/* drill */
+.qmeta{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:13px;color:var(--muted);margin-bottom:10px}
+.pill{padding:1px 8px;border-radius:99px;background:var(--sunk);font-weight:700}
+.pill.no{background:var(--bad-soft);color:var(--bad)}.pill.ok{background:var(--good-soft);color:var(--good)}.pill.flag{background:var(--warn-soft);color:var(--warn)}
+.qtext{font-size:18px;font-weight:700;margin-bottom:14px}.qtext p,.explain p{margin:0 0 8px}
+.choices{display:grid;gap:8px}
+.choice{display:flex;gap:10px;align-items:flex-start;text-align:left;font:inherit;padding:11px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);cursor:pointer}
+.choice .L{flex:none;width:24px;height:24px;border-radius:6px;background:var(--sunk);display:grid;place-items:center;font-weight:700;font-size:13px}
+.choice.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.choice.right{border-color:var(--good);background:var(--good-soft)}.choice.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.choice p{margin:0}
+textarea,input[type=text]{width:100%;font:16px/1.4 inherit;font-family:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:80px}
+.verdict{font:800 20px Figtree,sans-serif;margin:14px 0 6px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.verdict.ok{color:var(--good)}.verdict.no{color:var(--bad)}
+.verdict .chg{font:700 14px "Atkinson Hyperlegible",sans-serif;color:var(--muted)}
+.explain{border-left:4px solid var(--line);padding:8px 12px;background:var(--sunk);border-radius:0 10px 10px 0;margin:8px 0 12px}
+.explain.ok{border-left-color:var(--good)}.explain.no{border-left-color:var(--bad)}
+.note{border:1px dashed var(--warn);background:var(--warn-soft);border-radius:10px;padding:8px 12px;margin:8px 0 12px}
+.note b{color:var(--warn)}
+.dots{display:flex;gap:4px;flex-wrap:wrap}.dots i{width:10px;height:10px;border-radius:50%;background:var(--sunk)}
+.dots i.ok{background:var(--good)}.dots i.no{background:var(--bad)}.dots i.cur{background:var(--accent)}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.modes .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
+.modes .btn small{font-weight:400;font-size:13px;opacity:.85}
+@media(max-width:560px){.modes{grid-template-columns:minmax(0,1fr)}}
+.retry{font-size:13px;font-weight:700;color:var(--warn)}
+details.notebox summary{cursor:pointer;color:var(--muted);font-size:14px;min-height:32px;display:flex;align-items:center}
+
+/* live scoreboard */
+.live{background:var(--sunk);border-radius:12px;padding:12px 14px;margin:0 0 16px}
+.live-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+.live-top b{font:800 26px Figtree,sans-serif;font-variant-numeric:tabular-nums}
+.lrow{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 5.2em;gap:10px;align-items:center;font-size:14px;padding:3px 0}
+.lrow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.lrow.hot .nm{font-weight:700}
+.track{position:relative;height:10px;border-radius:5px;background:var(--sheet);overflow:visible}
+.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--accent);transition:width .6s ease}
+.track .base{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55;border-radius:1px}
+.track .goal{position:absolute;top:-3px;bottom:-3px;width:0;border-left:2px dotted var(--muted)}
+.lrow.flash .fill{animation:flash 1s ease}
+@keyframes flash{0%{filter:brightness(1.6)}100%{filter:none}}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:0 6px;border-radius:99px;margin-left:4px}
+.chip.up{background:var(--good-soft)}.chip.down{background:var(--bad-soft)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--band);color:var(--band-ink);padding:10px 16px;border-radius:12px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:9;max-width:calc(100% - 32px);opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}
+
+/* weak chapters */
+.wklist{display:grid;gap:8px}
+.wk{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 12px;align-items:center;text-align:left;font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer;opacity:.55}
+.wk.on{opacity:1;border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.wk.done{opacity:1;cursor:default;border-style:dashed}
+.wk .wn{font-weight:700}.wk .wt{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.wk .wp{font:800 18px Figtree,sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.wk .wp small{display:block;font:700 12px "Atkinson Hyperlegible",sans-serif}
+.wp.no{color:var(--bad)}.wp.mid{color:var(--warn)}.wp.ok{color:var(--good)}
+
+/* trend chart */
+.chart{position:relative;margin-top:10px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .grid line{stroke:var(--line);stroke-width:1}
+.chart text{fill:var(--muted);font:12px "Atkinson Hyperlegible",sans-serif}
+.chart .ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .pt{fill:var(--accent);stroke:var(--sheet);stroke-width:2}
+.chart .pt.on{r:6}
+.chart .xh{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--sheet);font-size:13px;line-height:1.35;padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-12px;display:none;z-index:2}
+.spark{display:inline-block;vertical-align:middle}
+.spark path{fill:none;stroke:var(--accent);stroke-width:1.5}
+.spark circle{fill:var(--accent)}
+
+/* flagged + table */
+.flag-item{border-top:1px solid var(--line);padding:10px 0}
+.flag-item summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline;min-height:44px}
+.flag-item summary::-webkit-details-marker{display:none}
+.flag-item .n{flex:none;font:800 15px Figtree,sans-serif;color:var(--bad);min-width:3.6em;font-variant-numeric:tabular-nums}
+.flag-item .q{flex:1}.flag-item .c{flex:none;font-size:13px;color:var(--muted);white-space:nowrap}
+.fixed .n{color:var(--good)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--muted);font-weight:700}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:6px;border-radius:3px;background:var(--sunk);margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+@media(max-width:560px){.hide-sm{display:none}}
+</style></head><body>
+
+<header><div class="wrap">
+  <h1>Bio Final drill</h1>
+  <p id="countdown">BSC 2011 cumulative final · Ch 20–57</p>
+  <div class="tally" aria-live="polite">
+    <div><b id="tReady">–</b><span>readiness</span><em id="tReadyD"></em></div>
+    <div><b id="tToday">0</b><span>answered today</span><em id="tTodayD"></em></div>
+    <div><b id="tSeen">0/0</b><span>questions seen</span><em></em></div>
+    <div><b id="tFlag">0</b><span>flagged</span><em id="tFlagD"></em></div>
+  </div>
+</div></header>
+
+<main class="wrap">
+<div class="status" id="status" role="status"><span id="statusText"><span class="dot"></span>Starting…</span><span class="row" id="statusBtns"></span></div>
+
+<section class="sheet" id="drill" aria-live="polite"><p class="muted">Loading…</p></section>
+
+<section class="sheet" id="weakSec" hidden>
+  <div class="row between"><h2>Weak chapters</h2><span class="muted small">Tap a chapter to include or skip it</span></div>
+  <p class="muted small" style="margin:6px 0 10px">Chapters you lost points on in Tests 1, 2 and 4, plus any chapter scoring under 65% here. A test chapter counts as cleared once you reach 85%. Lowest score is at the top; the arrow shows the change since this morning.</p>
+  <div id="weakList" class="wklist"></div>
+  <button class="btn primary" id="weakGo" style="margin-top:12px;width:100%">Drill weak chapters</button>
+</section>
+
+<section class="sheet" id="trendSec">
+  <div class="row between"><h2>Readiness over time</h2><span class="muted small" id="trendSum"></span></div>
+  <p class="muted small" style="margin:6px 0 0">One point per study session. Readiness is the average of your chapter scores, weighted by how many questions each chapter has. A chapter score is based on your last 3 tries at each question you've seen, so fixing a miss raises it.</p>
+  <div class="chart" id="trend"></div>
+</section>
+
+<section class="sheet" id="flagSec">
+  <div class="row between"><h2>Flagged: missed 2+ times</h2><span class="muted small" id="flagSum"></span></div>
+  <p class="muted small" style="margin:6px 0 0">A green count means you got it right the last two times. Tap a question to see its answer and your note.</p>
+  <div id="flagList"></div>
+</section>
+
+<section class="sheet">
+  <h2>By chapter</h2>
+  <table><thead><tr><th>Chapter</th><th class="r">Score</th><th class="r hide-sm">Trend</th><th class="r">Seen</th><th class="r hide-sm">Flagged</th></tr></thead><tbody id="chBody"></tbody></table>
+</section>
+
+<section class="sheet" id="dataSec">
+  <h2>Memory file</h2>
+  <p class="small" style="margin:6px 0 10px" id="dataHelp"></p>
+  <div class="row" id="dataBtns"></div>
+  <details style="margin-top:14px"><summary class="small muted" style="cursor:pointer">Bring in answers from the Command Center or the old artifact</summary>
+    <p class="small muted">In the Fall 2026 Command Center, open <b>Bio questions</b>, tap <b>Copy bio data</b>, and paste it here. Only answers you don't already have are added.</p>
+    <textarea id="impBox" placeholder="Paste here" aria-label="Paste copied bio data"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary small" id="impBtn">Add answers</button><span class="muted small" id="impMsg"></span></div>
+  </details>
+  <input type="file" id="fileIn" accept=".txt,text/plain" hidden>
+</section>
+<p class="muted small" style="text-align:center;margin:18px 0 32px" id="foot">Keys: 1–4 or A–D to answer · Enter for next</p>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="questions.js"></script>
+<script src="app.js"></script>
+</body></html>
