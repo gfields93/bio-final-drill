@@ -69,6 +69,12 @@ textarea{min-height:80px}
 .modes .btn small{font-weight:400;font-size:13px;opacity:.85}
 @media(max-width:560px){.modes{grid-template-columns:minmax(0,1fr)}}
 .retry{font-size:13px;font-weight:700;color:var(--warn)}
+.toggle{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;font-size:14px;color:var(--ink);background:none;border:1px solid var(--line);border-radius:99px;padding:6px 12px 6px 6px;min-height:36px;cursor:pointer}
+.toggle .sw{width:34px;height:20px;border-radius:10px;background:var(--sunk);position:relative;transition:background .2s}
+.toggle .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+.toggle[aria-pressed=true] .sw{background:var(--accent)}
+.toggle[aria-pressed=true] .sw::after{transform:translateX(14px);background:var(--sheet)}
+.toggle:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 details.notebox summary{cursor:pointer;color:var(--muted);font-size:14px;min-height:32px;display:flex;align-items:center}
 
 /* live scoreboard */
@@ -180,7 +186,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   </details>
   <input type="file" id="fileIn" accept=".txt,text/plain" hidden>
 </section>
-<p class="muted small" style="text-align:center;margin:18px 0 32px" id="foot">Keys: 1–4 or A–D to answer · Enter for next</p>
+<p class="muted small" style="text-align:center;margin:18px 0 32px" id="foot">Keys: 1–4 or A–D to answer · Enter for next · Esc to stop</p>
 </main>
 <div class="toast" id="toast" role="status"></div>
 

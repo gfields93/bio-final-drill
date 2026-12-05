@@ -28,6 +28,7 @@ No Python? Double-click `index.html` instead. In Chrome or Edge, tap **Connect p
 2026-12-05T18:09:34.968Z  b32-x04  miss   mix
 @note b31-x04 Ascomycetes = sac fungi; basidiomycetes = club
 @skip 57
+@endless on
 ```
 
 The file is append-only, and when a note or `@skip` line repeats, the last one wins. You can edit it by hand. Git diffs show exactly what you studied in each session.
@@ -36,6 +37,7 @@ The file is append-only, and when a note or `@skip` line repeats, the last one w
 
 - **Scores that move as you work.** Each chapter score is based on your last 3 tries at every question you've seen in that chapter, with the newest try counting most. Fixing an old miss raises the score right away. **Readiness** is the average of the chapter scores, weighted by how many questions each chapter has.
 - **Live scoreboard during a set.** Each chapter's bar shows where it started this session (dark tick) and where it is now, with a +/− chip after every answer.
+- **Endless mode (on by default).** Questions keep coming with no set breaks until you press **Stop** or Esc. Once every question in the drill has come up, they start repeating, but never one of the last few you saw. Turn the switch off on the start screen to go back to sets of 10. Your choice is saved in progress.txt as `@endless on|off`.
 - **Picked one question at a time.** The next question is chosen from your scores as they stand after the last answer, so the weakest chapters come up most.
 - **Misses come back** three questions later in the same session, up to twice.
 - **Easing off.** In Weak chapters, once a chapter is at 80%+ with 3 right in a row, it comes up less often. A test-weak chapter (25, 28, 31, 33, 34, 57) is marked **cleared** at 85%.

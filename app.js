@@ -33,17 +33,18 @@ const HEADER=`# Bio Final Drill: memory file
 # The app reads this file to know what you've answered, and adds a line every time you answer.
 # Answer lines:  <time, UTC>  <question id>  <right|miss>  <mode>
 # Note lines:    @note <question id> <your note>
-# Setting lines: @skip <chapter numbers you turned off in Weak chapters>
+# Setting lines: @skip <chapter numbers you turned off in Weak chapters>, @endless on|off
 # Lines starting with # are ignored. Safe to edit by hand and to commit to git.
 
 `;
 let TEXT='', PENDING=[], backend='local', fileHandle=null, needReconnect=false, saveState='idle';
 
 function parse(text){
-  const attempts=[], notes={}, seen=new Set(); let skip=new Set();
+  const attempts=[], notes={}, seen=new Set(); let skip=new Set(), endless=true;
   for(const raw of text.split(/\r?\n/)){
     const line=raw.trim(); if(!line||line[0]==='#') continue;
     if(line.startsWith('@note')){const m=line.match(/^@note\s+(\S+)\s*(.*)$/);if(m){if(m[2])notes[m[1]]=m[2];else delete notes[m[1]]}continue}
+    if(line.startsWith('@endless')){endless=!/off/.test(line);continue}
     if(line.startsWith('@skip')){skip=new Set(line.slice(5).split(/[\s,]+/).filter(Boolean).map(Number));continue}
     const m=line.match(/^(\S+)\s+(\S+)\s+(right|miss)\b\s*(\S*)/); if(!m) continue;
     const t=Date.parse(m[1]); if(isNaN(t)) continue;
@@ -51,7 +52,7 @@ function parse(text){
     attempts.push({t,qid:m[2],ok:m[3]==='right',mode:m[4]||''});
   }
   attempts.sort((a,b)=>a.t-b.t);
-  return {attempts,notes,skip};
+  return {attempts,notes,skip,endless};
 }
 const answerLine=(t,qid,ok,mode)=>`${new Date(t).toISOString()}  ${qid}  ${ok?'right':'miss'}  ${mode||''}`.trimEnd();
 const withNL=t=>t&&!t.endsWith('\n')?t+'\n':t;
@@ -148,7 +149,7 @@ document.addEventListener('click',e=>{
 $('fileIn').addEventListener('change',e=>{const f=e.target.files[0];if(f)loadPicked(f);e.target.value=''});
 
 // ---------------------------------------------------------------- model
-let M={attempts:[],notes:{},skip:new Set()}, ST={}, CHSC={}, HIST=null;
+let M={attempts:[],notes:{},skip:new Set(),endless:true}, ST={}, CHSC={}, HIST=null;
 
 function qstats(att){
   const st={};
@@ -258,6 +259,8 @@ function pickNext(){
   const asked=new Set(d.asked), now=Date.now();
   let pool=poolFor(d.mode,asked);
   if(!pool.length&&d.retry.length)return {id:d.retry.shift().qid,retry:true};
+  // Endless: once every question in the pool has come up, start reusing them, but never the last few
+  if(!pool.length&&d.endless)for(const k of [20,8,3,1]){pool=poolFor(d.mode,new Set(d.asked.slice(-k)));if(pool.length)break}
   if(!pool.length)return null;
   const byCh={};for(const q of pool)(byCh[q.ch]=byCh[q.ch]||[]).push(q);
   const chs=Object.keys(byCh).map(Number), lastCh=n?QBY.get(d.asked[n-1]).ch:null;
@@ -283,9 +286,9 @@ function pickNext(){
 let drill=null;
 const MODE_NAME={mix:'Final mix',flag:'Flagged review',new:'Unseen only',weak:'Weak chapters'};
 function start(mode){
-  if(!drill||drill.mode!==mode){
+  if(!drill||drill.mode!==mode||drill.endless!==M.endless){
     const base={};for(const c of CHS)base[c]=CHSC[c].score;
-    drill={mode,base,baseReady:readinessOf(CHSC),asked:[],res:[],retry:[],retried:{},chCount:{},chStreak:{},eased:new Set(),touched:[],set:[],cur:null,phase:'q',sel:[],last:null};
+    drill={mode,endless:M.endless,base,baseReady:readinessOf(CHSC),asked:[],res:[],retry:[],retried:{},chCount:{},chStreak:{},eased:new Set(),touched:[],set:[],cur:null,phase:'q',sel:[],last:null};
     if(mode==='weak')drill.touched=weakChosen();
   }
   drill.set=[];
@@ -332,7 +335,10 @@ function renderDrill(){
   if(!Q.length){el.innerHTML='<p>No questions found. Make sure <code>questions.js</code> is next to <code>index.html</code>.</p>';return}
   if(!drill){
     const nf=Q.filter(q=>isFlag(ST[q.id])).length, nn=Q.filter(q=>!ST[q.id]).length, nw=weakChosen().length;
-    el.innerHTML=`<h2 style="font-size:24px">Start a set</h2><p class="muted" style="margin:6px 0 0">Sets are 10 questions, picked one at a time from how you're doing right now. Misses come back a few questions later.</p>
+    const E=M.endless;
+    el.innerHTML=`<div class="row between"><h2 style="font-size:24px">${E?'Start drilling':'Start a set'}</h2>
+      <button class="toggle" data-endless aria-pressed="${E}"><span class="sw"></span>Endless</button></div>
+      <p class="muted" style="margin:6px 0 0">${E?'Questions keep coming until you hit <b>Stop</b>. No set breaks.':'Sets are 10 questions, with a summary after each.'} Each question is picked from how you're doing right now, and misses come back a few questions later.</p>
       <div class="modes"><button class="btn primary" data-go="weak">Weak chapters<small>${nw} chapters, lowest scores first</small></button>
       <button class="btn" data-go="mix">Final mix<small>All chapters, unseen and shaky first</small></button>
       <button class="btn" data-go="flag" ${nf?'':'disabled'}>Flagged review<small>${nf} missed 2+ times</small></button>
@@ -341,13 +347,13 @@ function renderDrill(){
   }
   const d=drill;
   if(d.phase==='done'){
-    const ok=d.set.filter(Boolean).length, ready=readinessOf(CHSC);
+    const R=d.endless?d.res:d.set, ok=R.filter(Boolean).length, ready=readinessOf(CHSC);
     const moved=d.touched.filter(c=>d.chCount[c]).map(c=>({c,b:d.base[c],s:CHSC[c].score})).sort((a,b)=>(b.s-b.b)-(a.s-a.b));
-    el.innerHTML=`${liveHtml()}<h2 style="font-size:26px">${ok} of ${d.set.length} right</h2><div class="dots" style="margin:10px 0">${d.set.map(r=>`<i class="${r?'ok':'no'}"></i>`).join('')}</div>
+    el.innerHTML=`${liveHtml()}<h2 style="font-size:26px">${ok} of ${R.length} right${d.endless?' this session':''}</h2><div class="dots" style="margin:10px 0">${R.slice(-60).map(r=>`<i class="${r?'ok':'no'}"></i>`).join('')}</div>
       <p style="margin:0 0 6px">Readiness this session: <b>${pct(d.baseReady)}% → ${pct(ready)}%</b> ${signed(ready-d.baseReady)}</p>
       ${moved.length?`<p class="small muted" style="margin:0 0 12px">${moved.map(m=>`Ch ${m.c}: ${pct(m.b)}→${pct(m.s)}%`).join(' · ')}</p>`:''}
-      ${d.retry.length?`<p class="retry">${d.retry.length} missed question${d.retry.length>1?'s':''} still waiting for a retry. They come first in the next set.</p>`:''}
-      <div class="row"><button class="btn primary" data-go="${d.mode}">Another 10</button><button class="btn" data-close>Done for now</button></div>`;
+      ${d.retry.length?`<p class="retry">${d.retry.length} missed question${d.retry.length>1?'s':''} still waiting for a retry. They come first when you continue.</p>`:''}
+      <div class="row"><button class="btn primary" data-go="${d.mode}">${d.endless?'Keep going':'Another 10'}</button><button class="btn" data-close>Done for now</button></div>`;
     return;
   }
   const q=QBY.get(d.cur);if(!q){if(!advance()){d.phase='done'}renderDrill();return}
@@ -371,12 +377,20 @@ function renderDrill(){
       ${note?`<div class="note"><b>Your note:</b> ${esc(note)}</div>`:''}
       <details class="notebox" ${!res&&!note?'':''}><summary>${note?'Edit your note':'Add a note to yourself for next time'}</summary>
         <div class="row" style="margin:6px 0 12px;flex-wrap:nowrap"><input type="text" id="noteIn" value="${esc(note||'')}" placeholder="e.g. Ascomycetes = sac fungi" aria-label="Note for this question"><button class="btn small" data-note>Save</button></div></details>
-      <button class="btn primary" data-next>${d.set.length<SET?'Next question':'Finish set'}</button>`;
+      <button class="btn primary" data-next>${d.endless||d.set.length<SET?'Next question':'Finish set'}</button>`;
   }
   const hist=s?`<span class="pill ${isFlag(s)?'flag':s.lastOk?'ok':'no'}">${isFlag(s)?'Flagged · ':''}${s.ok}/${s.n} before</span>`:'<span class="pill">new</span>';
-  const shown=ans?d.set.length:d.set.length+1;
+  let prog;
+  if(d.endless){
+    const last=d.res.slice(-14), num=ans?d.res.length:d.res.length+1, r10=d.res.slice(-10), ok10=r10.filter(Boolean).length;
+    prog=`<div class="row" style="gap:10px"><div class="dots">${last.map(r=>`<i class="${r?'ok':'no'}"></i>`).join('')}${ans?'':'<i class="cur"></i>'}</div>
+      <span class="muted small">#${num}${r10.length>=5?` · last ${r10.length}: ${ok10} right`:''}</span></div><button class="btn small" data-stop>Stop</button>`;
+  }else{
+    const shown=ans?d.set.length:d.set.length+1;
+    prog=`<div class="dots">${Array.from({length:SET},(_,i)=>`<i class="${i<d.set.length?(d.set[i]?'ok':'no'):i===d.set.length&&!ans?'cur':''}"></i>`).join('')}</div><span class="muted small">${shown} / ${SET}</span>`;
+  }
   el.innerHTML=`${liveHtml()}
-    <div class="row between" style="margin-bottom:10px"><div class="dots">${Array.from({length:SET},(_,i)=>`<i class="${i<d.set.length?(d.set[i]?'ok':'no'):i===d.set.length&&!ans?'cur':''}"></i>`).join('')}</div><span class="muted small">${shown} / ${SET}</span></div>
+    <div class="row between" style="margin-bottom:10px">${prog}</div>
     <div class="qmeta">${d.curRetry?'<span class="retry">↻ Retry of a miss</span>':''}${ans||d.phase==='r'?`<span>${esc(chName(q.ch))}</span><span>${esc(q.topic||'')}</span>`:`<span>${MODE_NAME[d.mode]}</span>`}${hist}</div>
     <div class="qtext">${fmt(q.q)}</div>${body}${after}`;
 }
@@ -388,10 +402,12 @@ function whyHtml(q,res){
   return lines+(lines?'<p class="small muted" style="margin:10px 0 4px">The answer</p>':'')+`<div class="explain ${res?'ok':'no'}">${fmt(q.ans)}</div>`;
 }
 function next(){
-  if(drill.set.length>=SET){drill.phase='done';renderDrill();$('drill').scrollIntoView({block:'start',behavior:'smooth'});return}
+  if(drill.endless&&drill.res.length&&drill.res.length%25===0){const r=readinessOf(CHSC);toast(`${drill.res.length} answered this session. Readiness ${pct(drill.baseReady)}% → ${pct(r)}%`)}
+  if(!drill.endless&&drill.set.length>=SET){drill.phase='done';renderDrill();$('drill').scrollIntoView({block:'start',behavior:'smooth'});return}
   if(!advance())drill.phase='done';
   renderDrill();$('drill').scrollIntoView({block:'start',behavior:'smooth'});
 }
+function stop(){if(!drill)return;if(!drill.res.length){drill=null;renderAll();return}drill.phase='done';renderDrill();$('drill').scrollIntoView({block:'start',behavior:'smooth'})}
 function choose(i){
   const q=QBY.get(drill.cur);if(drill.phase!=='q'||!q.choices||i>=q.choices.length)return;
   if(q.type==='mc'){drill.sel=[i];answer(i===q.key);return}
@@ -406,7 +422,9 @@ function saveNote(){
 $('drill').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.go){start(t.dataset.go);return}
+  if(t.hasAttribute('data-endless')){addLines([`@endless ${M.endless?'off':'on'}`]);rebuild();renderDrill();return}
   if(t.hasAttribute('data-close')){drill=null;renderAll();return}
+  if(t.hasAttribute('data-stop')){stop();return}
   if(!drill)return;
   if(t.dataset.ch!==undefined){choose(+t.dataset.ch);return}
   if(t.hasAttribute('data-check')){check();return}
@@ -420,6 +438,7 @@ document.addEventListener('keydown',e=>{
   const typing=/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||'');
   if(typing){if(e.key==='Enter'&&document.activeElement.id==='noteIn'){e.preventDefault();saveNote()}return}
   const k=e.key.toLowerCase();
+  if(k==='escape'&&drill.phase!=='done'){e.preventDefault();stop();return}
   if(drill.phase==='q'){
     let i=-1;if(/^[1-9]$/.test(k))i=+k-1;else if(/^[a-j]$/.test(k))i=k.charCodeAt(0)-97;
     if(i>=0){e.preventDefault();choose(i);return}
