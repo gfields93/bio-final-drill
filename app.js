@@ -295,7 +295,10 @@ function start(mode){
   if(!advance()){toast('Nothing left for that set right now.');drill=null;renderDrill();return}
   renderDrill();$('drill').scrollIntoView({block:'start',behavior:'smooth'});
 }
-function advance(){const p=pickNext();if(!p)return false;drill.cur=p.id;drill.curRetry=p.retry;drill.phase='q';drill.sel=[];drill.last=null;return true}
+// Choices are shown in a fresh random order each time a question comes up. drill.order[displayPos] = original index;
+// drill.sel, q.key and q.keys always use original indices, so grading and explanations don't depend on the order.
+function shuffled(n){const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function advance(){const p=pickNext();if(!p)return false;const q=QBY.get(p.id);drill.cur=p.id;drill.curRetry=p.retry;drill.phase='q';drill.sel=[];drill.last=null;drill.order=shuffled((q.choices||[]).length);return true}
 function answer(ok){
   const d=drill, q=QBY.get(d.cur), c=q.ch;
   const before=CHSC[c].score, rBefore=readinessOf(CHSC);
@@ -361,8 +364,9 @@ function renderDrill(){
   let body='';
   if(q.type==='mc'||q.type==='multi'){
     const keys=q.type==='multi'?(q.keys||[]):[q.key];
-    body=`<div class="choices">${(q.choices||[]).map((c,i)=>{let cls='';if(ans){if(keys.includes(i))cls='right';else if(d.sel.includes(i))cls='wrong'}else if(d.sel.includes(i))cls='sel';
-      return `<button class="choice ${cls}" data-ch="${i}" ${ans?'disabled':''}><span class="L">${L[i]}</span><span>${fmt(c)}</span></button>`}).join('')}</div>`;
+    const ord=d.order&&d.order.length===(q.choices||[]).length?d.order:(q.choices||[]).map((_,i)=>i);
+    body=`<div class="choices">${ord.map((i,pos)=>{const c=q.choices[i];let cls='';if(ans){if(keys.includes(i))cls='right';else if(d.sel.includes(i))cls='wrong'}else if(d.sel.includes(i))cls='sel';
+      return `<button class="choice ${cls}" data-ch="${i}" ${ans?'disabled':''}><span class="L">${L[pos]}</span><span>${fmt(c)}</span></button>`}).join('')}</div>`;
     if(q.type==='multi'&&!ans)body+=`<div class="row" style="margin-top:10px"><span class="muted small">Select all that apply.</span><button class="btn primary" data-check ${d.sel.length?'':'disabled'}>Check</button></div>`;
   }else{
     body=`<textarea id="scratch" placeholder="Type your answer, then check it"></textarea>`;
@@ -396,8 +400,9 @@ function renderDrill(){
 }
 function whyHtml(q,res){
   const w=Array.isArray(q.why)?q.why:null, keys=q.type==='multi'?(q.keys||[]):[q.key];
-  const picked=(q.type==='mc'||q.type==='multi')?[...drill.sel].sort((a,b)=>a-b):[];
-  const lines=w?picked.filter(i=>w[i]).map(i=>{const good=keys.includes(i);return `<div class="explain ${good?'ok':'no'}"><p><b>${L[i]} is ${good?'right':'wrong'}:</b> ${fmt(w[i]).replace(/^<p>|<\/p>$/g,'')}</p></div>`}).join(''):'';
+  const ord=drill.order||[], pos=i=>ord.includes(i)?ord.indexOf(i):i;
+  const picked=(q.type==='mc'||q.type==='multi')?[...drill.sel].sort((a,b)=>pos(a)-pos(b)):[];
+  const lines=w?picked.filter(i=>w[i]).map(i=>{const good=keys.includes(i);return `<div class="explain ${good?'ok':'no'}"><p><b>${L[pos(i)]} is ${good?'right':'wrong'}:</b> ${fmt(w[i]).replace(/^<p>|<\/p>$/g,'')}</p></div>`}).join(''):'';
   if(lines&&res)return lines;
   return lines+(lines?'<p class="small muted" style="margin:10px 0 4px">The answer</p>':'')+`<div class="explain ${res?'ok':'no'}">${fmt(q.ans)}</div>`;
 }
@@ -441,7 +446,7 @@ document.addEventListener('keydown',e=>{
   if(k==='escape'&&drill.phase!=='done'){e.preventDefault();stop();return}
   if(drill.phase==='q'){
     let i=-1;if(/^[1-9]$/.test(k))i=+k-1;else if(/^[a-j]$/.test(k))i=k.charCodeAt(0)-97;
-    if(i>=0){e.preventDefault();choose(i);return}
+    if(i>=0){e.preventDefault();const o=drill.order;if(o&&i<o.length)choose(o[i]);return}
     if(k==='enter'){const q=QBY.get(drill.cur);e.preventDefault();if(q.type==='multi')check();else if(q.type==='fr'){drill.phase='r';renderDrill()}}
   }else if(drill.phase==='a'&&k==='enter'){e.preventDefault();next()}
   else if(drill.phase==='done'&&k==='enter'){e.preventDefault();start(drill.mode)}
