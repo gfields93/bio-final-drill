@@ -298,7 +298,20 @@ function start(mode){
 // Choices are shown in a fresh random order each time a question comes up. drill.order[displayPos] = original index;
 // drill.sel, q.key and q.keys always use original indices, so grading and explanations don't depend on the order.
 function shuffled(n){const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function advance(){const p=pickNext();if(!p)return false;const q=QBY.get(p.id);drill.cur=p.id;drill.curRetry=p.retry;drill.phase='q';drill.sel=[];drill.last=null;drill.order=shuffled((q.choices||[]).length);return true}
+// ---- fill-in-the-blank grading: exact match after normalizing case, punctuation, spacing and a leading article.
+// Spelling counts (like the exam); a near miss gets a spelling hint but is still a miss.
+const norm=t=>String(t||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(a|an|the) /,'');
+function editDist(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function gradeFr(q,typed){
+  const t=norm(typed), acc=(q.accept||[]).map(norm);
+  if(!t)return {ok:false,blank:true};
+  if(acc.includes(t))return {ok:true};
+  let best=null,bd=1e9;for(const a of acc){const d=editDist(t,a);if(d<bd){bd=d;best=a}}
+  return {ok:false,near:best&&bd<=Math.max(1,Math.floor(best.length/5))?best:null};
+}
+const canGrade=q=>q.type==='fr'&&Array.isArray(q.accept)&&q.accept.length;
+function checkFr(){const q=QBY.get(drill.cur), el=$('frIn');if(!el)return;drill.typed=el.value;drill.fr=gradeFr(q,el.value);answer(drill.fr.ok)}
+function advance(){const p=pickNext();if(!p)return false;const q=QBY.get(p.id);drill.cur=p.id;drill.curRetry=p.retry;drill.phase='q';drill.sel=[];drill.last=null;drill.typed='';drill.fr=null;drill.order=shuffled((q.choices||[]).length);return true}
 function answer(ok){
   const d=drill, q=QBY.get(d.cur), c=q.ch;
   const before=CHSC[c].score, rBefore=readinessOf(CHSC);
@@ -368,6 +381,9 @@ function renderDrill(){
     body=`<div class="choices">${ord.map((i,pos)=>{const c=q.choices[i];let cls='';if(ans){if(keys.includes(i))cls='right';else if(d.sel.includes(i))cls='wrong'}else if(d.sel.includes(i))cls='sel';
       return `<button class="choice ${cls}" data-ch="${i}" ${ans?'disabled':''}><span class="L">${L[pos]}</span><span>${fmt(c)}</span></button>`}).join('')}</div>`;
     if(q.type==='multi'&&!ans)body+=`<div class="row" style="margin-top:10px"><span class="muted small">Select all that apply.</span><button class="btn primary" data-check ${d.sel.length?'':'disabled'}>Check</button></div>`;
+  }else if(canGrade(q)){
+    body=ans?`<input type="text" class="frbox ${res?'right':'wrong'}" value="${esc(d.typed)}" disabled aria-label="Your answer">`
+      :`<div class="row" style="flex-wrap:nowrap"><input type="text" class="frbox" id="frIn" placeholder="Type your answer" aria-label="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary" data-frcheck>Check</button></div>`;
   }else{
     body=`<textarea id="scratch" placeholder="Type your answer, then check it"></textarea>`;
     if(!ans)body+=`<div class="row" style="margin-top:8px"><button class="btn primary" data-reveal>Show answer</button></div>`;
@@ -397,8 +413,14 @@ function renderDrill(){
     <div class="row between" style="margin-bottom:10px">${prog}</div>
     <div class="qmeta">${d.curRetry?'<span class="retry">↻ Retry of a miss</span>':''}${ans||d.phase==='r'?`<span>${esc(chName(q.ch))}</span><span>${esc(q.topic||'')}</span>`:`<span>${MODE_NAME[d.mode]}</span>`}${hist}</div>
     <div class="qtext">${fmt(q.q)}</div>${body}${after}`;
+  const fi=$('frIn');if(fi&&matchMedia('(pointer:fine)').matches)fi.focus({preventScroll:true});
+  // after answering a fill-in, move focus off the input so Enter goes to Next
+  if(ans&&canGrade(q))document.activeElement?.blur?.();
 }
 function whyHtml(q,res){
+  if(canGrade(q)){const f=drill.fr||{};
+    const hint=res?'':f.blank?'<p class="small muted" style="margin:4px 0">You left it blank.</p>':f.near?`<p class="small" style="margin:4px 0;color:var(--warn)"><b>Close: check your spelling.</b> The exam needs it exact: <b>${esc(f.near)}</b>.</p>`:'';
+    return hint+`<div class="explain ${res?'ok':'no'}">${fmt(q.ans)}</div>`}
   const w=Array.isArray(q.why)?q.why:null, keys=q.type==='multi'?(q.keys||[]):[q.key];
   const ord=drill.order||[], pos=i=>ord.includes(i)?ord.indexOf(i):i;
   const picked=(q.type==='mc'||q.type==='multi')?[...drill.sel].sort((a,b)=>pos(a)-pos(b)):[];
@@ -433,6 +455,7 @@ $('drill').addEventListener('click',e=>{
   if(!drill)return;
   if(t.dataset.ch!==undefined){choose(+t.dataset.ch);return}
   if(t.hasAttribute('data-check')){check();return}
+  if(t.hasAttribute('data-frcheck')){checkFr();return}
   if(t.hasAttribute('data-reveal')){drill.phase='r';renderDrill();return}
   if(t.dataset.self!==undefined){answer(t.dataset.self==='1');return}
   if(t.hasAttribute('data-note')){saveNote();return}
@@ -441,13 +464,14 @@ $('drill').addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   if(!drill||e.metaKey||e.ctrlKey||e.altKey)return;
   const typing=/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||'');
-  if(typing){if(e.key==='Enter'&&document.activeElement.id==='noteIn'){e.preventDefault();saveNote()}return}
+  if(typing){if(e.key==='Enter'&&document.activeElement.id==='noteIn'){e.preventDefault();saveNote()}
+    else if(e.key==='Enter'&&document.activeElement.id==='frIn'&&drill.phase==='q'){e.preventDefault();checkFr()}return}
   const k=e.key.toLowerCase();
   if(k==='escape'&&drill.phase!=='done'){e.preventDefault();stop();return}
   if(drill.phase==='q'){
     let i=-1;if(/^[1-9]$/.test(k))i=+k-1;else if(/^[a-j]$/.test(k))i=k.charCodeAt(0)-97;
     if(i>=0){e.preventDefault();const o=drill.order;if(o&&i<o.length)choose(o[i]);return}
-    if(k==='enter'){const q=QBY.get(drill.cur);e.preventDefault();if(q.type==='multi')check();else if(q.type==='fr'){drill.phase='r';renderDrill()}}
+    if(k==='enter'){const q=QBY.get(drill.cur);e.preventDefault();if(q.type==='multi')check();else if(q.type==='fr'){if(canGrade(q))checkFr();else{drill.phase='r';renderDrill()}}}
   }else if(drill.phase==='a'&&k==='enter'){e.preventDefault();next()}
   else if(drill.phase==='done'&&k==='enter'){e.preventDefault();start(drill.mode)}
 });
